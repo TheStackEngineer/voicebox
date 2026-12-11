@@ -49,9 +49,27 @@ cd backend
 python tests/test_check_progress_state.py
 ```
 
+### `test_orjson_unreachable.py`
+Security guard (fork, 2026-12-11). orjson has four advisories with no fixed release
+(PYSEC-2026-4403 to -4406). It is in the venv only because gradio requires it, and the
+backend never imports gradio. This automated pytest file keeps it that way. It makes
+an AST scan of the backend's own code for `ORJSONResponse`, `orjson`, `gradio`, lhotse's
+manifest readers and the qwen-tts demo. It also runs a subprocess with a recording
+orjson through the real app: REST and MCP requests with the lifespan running, then the
+engine imports, with a temp data dir, Hugging Face offline, and no model loads. It
+requires 0 orjson calls and only the two known modules holding orjson (`fastapi.responses`
+and `lhotse.serialization`). A planted `ORJSONResponse` route must be recorded, so a blind
+tracer fails. The rationale and the triggers to re-open the decision are in the file's
+docstring.
+
+**Usage** (about 25 s):
+```bash
+python -m pytest backend/tests/test_orjson_unreachable.py -v
+```
+
 ## Notes
 
-These are manual test scripts, not automated unit tests. They're designed for:
+These are manual test scripts, not automated unit tests (except `test_orjson_unreachable.py`). They're designed for:
 - Debugging progress tracking issues
 - Validating SSE event streams
 - Monitoring real-time download behavior
